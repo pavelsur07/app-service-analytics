@@ -1772,6 +1772,10 @@ export interface components {
             buyoutResolutionRateBps?: number | null;
             /** Прибыль по начислениям; null при неполной загрузке или неизвестной цене. */
             profitMinor?: number | null;
+            returnsRevenueShareBps?: number | null;
+            deliveryLogisticsRevenueShareBps?: number | null;
+            returnLogisticsRevenueShareBps?: number | null;
+            profitRevenueShareBps?: number | null;
         };
         DashboardDayResponse: {
             date: string;
@@ -1838,6 +1842,10 @@ export interface components {
             buyoutOrderedQuantityBps?: number | null;
             /** Изменение прибыли; null при нулевой базе или неизвестной прибыли. */
             profitBps?: number | null;
+            returnsRevenueSharePointsBps?: number | null;
+            deliveryLogisticsRevenueSharePointsBps?: number | null;
+            returnLogisticsRevenueSharePointsBps?: number | null;
+            profitRevenueSharePointsBps?: number | null;
         };
         DashboardSummaryResponse: {
             currency: string;

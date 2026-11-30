@@ -44,6 +44,7 @@ final readonly class DashboardProfitQuery
             quantityWithoutCost: self::integer($row['quantity_without_cost'] ?? null),
             costCurrencyMismatchQuantity: self::integer($row['cost_currency_mismatch_quantity'] ?? null),
             costCorrectedAt: self::correctedAt($row['cost_corrected_at'] ?? null),
+            profitRevenueShareBps: isset($row['profit_revenue_share_bps']) ? self::integer($row['profit_revenue_share_bps']) : null,
         );
     }
 
@@ -95,13 +96,15 @@ final readonly class DashboardProfitQuery
             SQL;
         $group = $daily ? 'f.business_date' : "CASE WHEN f.business_date >= :from THEN 'current' ELSE 'comparison' END";
         $alias = $daily ? 'business_date' : 'period';
+        $accruals = 'SUM(f.amount_minor)';
+        $cost = 'COALESCE(SUM(CASE WHEN f.amount_minor > 0 THEN -c.unit_cost_minor::numeric ELSE c.unit_cost_minor::numeric END * f.quantity) FILTER (WHERE f.fee_type_id = :revenueType), 0)';
 
-        return $this->connection->createQueryBuilder()
+        $query = $this->connection->createQueryBuilder()
             ->select(
                 $group.' AS '.$alias,
                 'f.currency',
-                'SUM(f.amount_minor) AS accruals_total_minor',
-                'COALESCE(SUM(CASE WHEN f.amount_minor > 0 THEN -c.unit_cost_minor::numeric ELSE c.unit_cost_minor::numeric END * f.quantity) FILTER (WHERE f.fee_type_id = :revenueType), 0) AS cost_total_minor',
+                $accruals.' AS accruals_total_minor',
+                $cost.' AS cost_total_minor',
                 'COALESCE(SUM(f.quantity) FILTER (WHERE f.fee_type_id = :revenueType AND c.unit_cost_minor IS NULL), 0) AS quantity_without_cost',
                 'COALESCE(SUM(f.quantity) FILTER (WHERE f.fee_type_id = :revenueType AND c.currency <> f.currency), 0) AS cost_currency_mismatch_quantity',
                 'MAX(c.updated_at) FILTER (WHERE f.fee_type_id = :revenueType AND c.updated_at > c.recorded_at) AS cost_corrected_at',
@@ -116,6 +119,13 @@ final readonly class DashboardProfitQuery
             ->setParameter('compareFrom', $compareFrom->format('Y-m-d'))->setParameter('compareTo', $compareTo->format('Y-m-d'))
             ->setParameter('revenueType', OzonFeeTypeNames::REVENUE)
             ->setMaxResults($daily ? self::MAX_DAILY_ROWS : self::MAX_TOTAL_ROWS);
+
+        if (!$daily) {
+            $revenue = 'SUM(f.amount_minor) FILTER (WHERE f.fee_type_id = :revenueType AND f.amount_minor > 0)';
+            $query->addSelect(DashboardRevenueShareSql::basisPoints($accruals.' + '.$cost, $revenue).' AS profit_revenue_share_bps');
+        }
+
+        return $query;
     }
 
     private static function integer(mixed $value): int

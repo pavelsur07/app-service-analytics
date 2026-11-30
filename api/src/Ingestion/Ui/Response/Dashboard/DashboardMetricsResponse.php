@@ -7,10 +7,10 @@ namespace App\Ingestion\Ui\Response\Dashboard;
 use App\Ingestion\Application\Dashboard\DashboardMetrics;
 
 /**
- * Показатели одного периода. Суммы — минорные единицы валюты сводки;
- * реклама, возвраты и логистика — модулем (сколько потрачено). ДРР
- * и выкуп — базисные пункты (1250 = 12,5 %). NULL — считать не из чего:
- * ноль в знаменателе или выкуп без заказов.
+ * Показатели одного периода. Суммы — минорные единицы валюты сводки.
+ * Возвраты положительны; реклама и логистика имеют знак, обратный сумме
+ * начислений. ДРР, выкуп и доли от выручки — базисные пункты (1250 = 12,5 %).
+ * NULL — нет знаменателя или исходный показатель недоступен.
  */
 final readonly class DashboardMetricsResponse
 {
@@ -40,6 +40,10 @@ final readonly class DashboardMetricsResponse
         public ?int $buyoutResolutionRateBps,
         /** Прибыль по начислениям; null при неполной загрузке или неизвестной цене. */
         public ?int $profitMinor,
+        public ?int $returnsRevenueShareBps,
+        public ?int $deliveryLogisticsRevenueShareBps,
+        public ?int $returnLogisticsRevenueShareBps,
+        public ?int $profitRevenueShareBps,
     ) {
     }
 
@@ -68,6 +72,10 @@ final readonly class DashboardMetricsResponse
             $metrics->buyoutOrderedQuantity,
             $metrics->buyoutResolutionRateBps,
             $metrics->profitMinor,
+            $metrics->returnsRevenueShareBps,
+            $metrics->deliveryLogisticsRevenueShareBps,
+            $metrics->returnLogisticsRevenueShareBps,
+            $metrics->profitRevenueShareBps,
         );
     }
 }

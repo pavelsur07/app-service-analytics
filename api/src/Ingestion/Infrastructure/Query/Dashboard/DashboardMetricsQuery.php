@@ -25,10 +25,10 @@ use Doctrine\DBAL\Query\QueryBuilder;
  * выбранный, это проверяет граница HTTP. Поэтому принадлежность строки
  * периоду определяется одним сравнением с началом выбранного.
  *
- * Расходы в ленте отрицательные; наружу суммы рекламы, возвратов
- * и логистики уходят модулем — сколько потрачено. Сторно площадки
- * (строка того же типа с обратным знаком) уменьшает сумму: итог
- * нетто, как в кабинете. Количество логистики — отправления, по которым
+ * Возвраты показываются положительной суммой. Расходы на рекламу и логистику
+ * показываются с обратным знаком к сумме начислений. Сторно площадки
+ * уменьшает расход и может сделать его отрицательным.
+ * Количество логистики — отправления, по которым
  * в периоде было списание.
  *
  * Отношения считает PostgreSQL над numeric: ДРР — в базисных пунктах,
@@ -116,6 +116,9 @@ final readonly class DashboardMetricsQuery
                 'ROUND(10000::numeric * t.advertising_minor / NULLIF(t.orders_amount_minor, 0))::bigint AS drr_orders_bps',
                 'ROUND(t.advertising_minor::numeric / NULLIF(t.sales_quantity, 0))::bigint AS cost_per_sale_minor',
                 'ROUND(10000::numeric * t.advertising_minor / NULLIF(t.sales_amount_minor, 0))::bigint AS drr_sales_bps',
+                DashboardRevenueShareSql::basisPoints('t.returns_amount_minor', 't.sales_amount_minor').' AS returns_revenue_share_bps',
+                DashboardRevenueShareSql::basisPoints('t.delivery_logistics_minor', 't.sales_amount_minor').' AS delivery_logistics_revenue_share_bps',
+                DashboardRevenueShareSql::basisPoints('t.return_logistics_minor', 't.sales_amount_minor').' AS return_logistics_revenue_share_bps',
             )
             ->from($joined)
             ->orderBy('t.period')
@@ -205,6 +208,9 @@ final readonly class DashboardMetricsQuery
             deliveryCount: self::int($row['delivery_count'] ?? null),
             returnLogisticsMinor: self::int($row['return_logistics_minor'] ?? null),
             returnLogisticsCount: self::int($row['return_logistics_count'] ?? null),
+            returnsRevenueShareBps: self::nullableInt($row['returns_revenue_share_bps'] ?? null),
+            deliveryLogisticsRevenueShareBps: self::nullableInt($row['delivery_logistics_revenue_share_bps'] ?? null),
+            returnLogisticsRevenueShareBps: self::nullableInt($row['return_logistics_revenue_share_bps'] ?? null),
         );
     }
 
@@ -228,7 +234,7 @@ final readonly class DashboardMetricsQuery
     /**
      * Колонки ленты начислений, общие для итогов и подневного ряда.
      * Выручка делится по знаку: `+` — продажа, `−` — возврат, штука —
-     * строка (ADR-036). Расходы — модулем.
+     * строка (ADR-036). Расходы — со знаком, обратным сумме начислений.
      */
     private static function accrualColumns(bool $withCounts): string
     {

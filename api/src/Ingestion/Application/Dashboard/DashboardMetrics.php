@@ -6,8 +6,8 @@ namespace App\Ingestion\Application\Dashboard;
 
 /**
  * Показатели главной за один период. Суммы — минорные единицы валюты
- * сводки; расходы, возвраты и логистика — модулем. Отношения и выкуп —
- * NULL, когда считать не из чего.
+ * сводки. Возвраты положительны; реклама и логистика имеют знак,
+ * обратный сумме начислений. Отношения и выкуп — NULL, когда считать не из чего.
  */
 final readonly class DashboardMetrics
 {
@@ -38,6 +38,10 @@ final readonly class DashboardMetrics
         /** Доля заказов периода с известным исходом: остальные ещё созревают. */
         public ?int $buyoutResolutionRateBps,
         public ?int $profitMinor,
+        public ?int $returnsRevenueShareBps,
+        public ?int $deliveryLogisticsRevenueShareBps,
+        public ?int $returnLogisticsRevenueShareBps,
+        public ?int $profitRevenueShareBps,
     ) {
     }
 }

@@ -117,7 +117,16 @@ export const WIDGETS = [
       good: 'up',
       series: 'profitMinor',
     },
-    rows: [],
+    rows: [
+      {
+        label: '% от выручки',
+        metric: 'profitRevenueShareBps',
+        format: 'percent',
+        change: 'profitRevenueSharePointsBps',
+        kind: 'points',
+        good: 'up',
+      },
+    ],
   },
   {
     // Спарклайна нет: доля выкупа когортная и не складывается по дням
@@ -171,6 +180,14 @@ export const WIDGETS = [
         format: 'quantity',
         change: 'returnsQuantityBps',
         kind: 'relative',
+        good: 'down',
+      },
+      {
+        label: '% от выручки',
+        metric: 'returnsRevenueShareBps',
+        format: 'percent',
+        change: 'returnsRevenueSharePointsBps',
+        kind: 'points',
         good: 'down',
       },
     ],
@@ -258,6 +275,14 @@ export const WIDGETS = [
         kind: 'relative',
         good: 'neutral',
       },
+      {
+        label: '% от выручки',
+        metric: 'deliveryLogisticsRevenueShareBps',
+        format: 'percent',
+        change: 'deliveryLogisticsRevenueSharePointsBps',
+        kind: 'points',
+        good: 'down',
+      },
     ],
   },
   {
@@ -280,6 +305,14 @@ export const WIDGETS = [
         change: 'returnLogisticsCountBps',
         kind: 'relative',
         good: 'neutral',
+      },
+      {
+        label: '% от выручки',
+        metric: 'returnLogisticsRevenueShareBps',
+        format: 'percent',
+        change: 'returnLogisticsRevenueSharePointsBps',
+        kind: 'points',
+        good: 'down',
       },
     ],
   },

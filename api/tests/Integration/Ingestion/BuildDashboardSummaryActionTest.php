@@ -61,6 +61,9 @@ final class BuildDashboardSummaryActionTest extends KernelTestCase
         self::assertSame(2_000, $summary->comparison->metrics->averageSalePriceMinor);
         self::assertNull($summary->changes->salesPerDayBps);
         self::assertNull($summary->changes->averageSalePriceBps);
+        self::assertSame(1_000, $summary->current->metrics->returnsRevenueShareBps);
+        self::assertSame(0, $summary->comparison->metrics->returnsRevenueShareBps);
+        self::assertNull($summary->changes->returnsRevenueSharePointsBps);
     }
 
     public function testCompleteSalesRatiosCompareUsingEachPeriodsOwnLength(): void
@@ -225,6 +228,111 @@ final class BuildDashboardSummaryActionTest extends KernelTestCase
         self::assertSame(3, $metrics->deliveryCount);
         self::assertSame(5_000 + 1_000 + 1_500 + 1_500 + 700 + 600, $metrics->returnLogisticsMinor);
         self::assertSame(3, $metrics->returnLogisticsCount);
+    }
+
+    public function testRevenueSharesUseEachPeriodsPositiveSalesAndCompareInPoints(): void
+    {
+        $container = $this->bootedContainer();
+        $company = $this->company($container);
+        $this->loaded($container, $company, '2026-08-01');
+        $this->profitCost($container, $company, 10_000);
+
+        $this->accrual($container, $company, '2026-08-03', OzonFeeTypeNames::REVENUE, 40_000, 'previous', 2);
+        $this->accrual($container, $company, '2026-08-04', OzonFeeTypeNames::REVENUE, -4_000, 'previous');
+        $this->accrual($container, $company, '2026-08-04', 32, -8_000, 'previous');
+        $this->accrual($container, $company, '2026-08-04', 59, -2_000, 'previous');
+
+        $this->accrual($container, $company, '2026-08-08', OzonFeeTypeNames::REVENUE, 20_000, 'current');
+        $this->accrual($container, $company, '2026-08-09', OzonFeeTypeNames::REVENUE, -1, 'current');
+        $this->accrual($container, $company, '2026-08-09', 32, -16_000, 'current');
+        $this->accrual($container, $company, '2026-08-10', 32, 2_000, 'current');
+        $this->accrual($container, $company, '2026-08-10', 59, -6_000, 'current');
+
+        $summary = $this->summary($container, $company);
+        $current = $summary->current->metrics;
+        $previous = $summary->comparison->metrics;
+
+        self::assertSame(20_000, $current->salesAmountMinor);
+        self::assertSame(40_000, $previous->salesAmountMinor);
+        self::assertSame(-1, $current->profitMinor);
+        self::assertSame(16_000, $previous->profitMinor);
+        // ±0,5 б.п. округляются от нуля.
+        self::assertSame(-1, $current->profitRevenueShareBps);
+        self::assertSame(1, $current->returnsRevenueShareBps);
+        self::assertSame(7_000, $current->deliveryLogisticsRevenueShareBps);
+        self::assertSame(3_000, $current->returnLogisticsRevenueShareBps);
+        self::assertSame(4_000, $previous->profitRevenueShareBps);
+        self::assertSame(1_000, $previous->returnsRevenueShareBps);
+        self::assertSame(2_000, $previous->deliveryLogisticsRevenueShareBps);
+        self::assertSame(500, $previous->returnLogisticsRevenueShareBps);
+        self::assertSame(-4_001, $summary->changes->profitRevenueSharePointsBps);
+        self::assertSame(-999, $summary->changes->returnsRevenueSharePointsBps);
+        self::assertSame(5_000, $summary->changes->deliveryLogisticsRevenueSharePointsBps);
+        self::assertSame(2_500, $summary->changes->returnLogisticsRevenueSharePointsBps);
+    }
+
+    public function testRevenueSharesKeepPrecisionAtTheRoundingBoundary(): void
+    {
+        $container = $this->bootedContainer();
+        $company = $this->company($container);
+        $this->loaded($container, $company, '2026-08-01');
+        $this->profitCost($container, $company, 0);
+
+        $this->accrual($container, $company, '2026-08-08', OzonFeeTypeNames::REVENUE, 2_000_000_010_001, 'sale');
+        $this->accrual($container, $company, '2026-08-09', 32, -5_000_100_025_003, 'sale');
+
+        $metrics = $this->summary($container, $company)->current->metrics;
+
+        // Обе доли чуть ближе к нулю, чем соответственно -15 000,5 и 25 000,5 б.п.
+        self::assertSame(-15_000, $metrics->profitRevenueShareBps);
+        self::assertSame(25_000, $metrics->deliveryLogisticsRevenueShareBps);
+    }
+
+    public function testRevenueShareOutsideTheApiIntegerRangeKeepsTheMonetaryTotals(): void
+    {
+        $container = $this->bootedContainer();
+        $company = $this->company($container);
+        $this->loaded($container, $company, '2026-08-01');
+        $this->profitCost($container, $company, 0);
+
+        $this->accrual($container, $company, '2026-08-08', OzonFeeTypeNames::REVENUE, 1, 'sale');
+        $this->accrual($container, $company, '2026-08-09', 32, -1_000_000_000_000_000, 'sale');
+
+        $metrics = $this->summary($container, $company)->current->metrics;
+
+        self::assertSame(-999_999_999_999_999, $metrics->profitMinor);
+        self::assertSame(1_000_000_000_000_000, $metrics->deliveryLogisticsMinor);
+        self::assertNull($metrics->profitRevenueShareBps);
+        self::assertNull($metrics->deliveryLogisticsRevenueShareBps);
+    }
+
+    public function testSignedShareComparisonsOutsideTheApiIntegerRangeAreUnavailable(): void
+    {
+        $container = $this->bootedContainer();
+        $company = $this->company($container);
+        $this->loaded($container, $company, '2026-08-01');
+        $this->profitCost($container, $company, 0);
+
+        $this->accrual($container, $company, '2026-08-04', OzonFeeTypeNames::REVENUE, 1, 'previous');
+        $this->accrual($container, $company, '2026-08-04', 32, 600_000_000_000, 'previous');
+        $this->accrual($container, $company, '2026-08-04', 59, 600_000_000_000, 'previous');
+        $this->accrual($container, $company, '2026-08-04', 69, -1_800_000_000_001, 'previous');
+        $this->accrual($container, $company, '2026-08-08', OzonFeeTypeNames::REVENUE, 1, 'current');
+        $this->accrual($container, $company, '2026-08-08', 32, -600_000_000_000, 'current');
+        $this->accrual($container, $company, '2026-08-08', 59, -600_000_000_000, 'current');
+        $this->accrual($container, $company, '2026-08-08', 69, 1_799_999_999_999, 'current');
+
+        $summary = $this->summary($container, $company);
+
+        self::assertSame(-6_000_000_000_000_000, $summary->comparison->metrics->profitRevenueShareBps);
+        self::assertSame(6_000_000_000_000_000, $summary->current->metrics->profitRevenueShareBps);
+        self::assertNull($summary->changes->profitRevenueSharePointsBps);
+        self::assertSame(-6_000_000_000_000_000, $summary->comparison->metrics->deliveryLogisticsRevenueShareBps);
+        self::assertSame(6_000_000_000_000_000, $summary->current->metrics->deliveryLogisticsRevenueShareBps);
+        self::assertNull($summary->changes->deliveryLogisticsRevenueSharePointsBps);
+        self::assertSame(-6_000_000_000_000_000, $summary->comparison->metrics->returnLogisticsRevenueShareBps);
+        self::assertSame(6_000_000_000_000_000, $summary->current->metrics->returnLogisticsRevenueShareBps);
+        self::assertNull($summary->changes->returnLogisticsRevenueSharePointsBps);
     }
 
     public function testChangesComparePeriodsWhenBothAreFullyLoaded(): void
@@ -497,6 +605,9 @@ final class BuildDashboardSummaryActionTest extends KernelTestCase
         self::assertSame('manual', $summary->current->profitDetails->costMethod);
         self::assertSame(0, $summary->comparison->metrics->profitMinor);
         self::assertNull($summary->changes->profitBps);
+        self::assertSame(0, $summary->current->metrics->returnsRevenueShareBps);
+        self::assertNull($summary->comparison->metrics->returnsRevenueShareBps);
+        self::assertNull($summary->changes->returnsRevenueSharePointsBps);
     }
 
     public function testUnknownCostSuppressesOnlyProfitAndItsChanges(): void
@@ -509,6 +620,8 @@ final class BuildDashboardSummaryActionTest extends KernelTestCase
         $this->accrual($container, $company, '2026-08-08', 0, 200_000, 'P-1', 2);
         $summary = $this->summary($container, $company);
         self::assertNull($summary->current->metrics->profitMinor);
+        self::assertNull($summary->current->metrics->profitRevenueShareBps);
+        self::assertNull($summary->changes->profitRevenueSharePointsBps);
         self::assertSame(2, $summary->current->profitDetails->quantityWithoutCost);
         self::assertSame([null, null, null, null, null, null, null], array_column($summary->current->days, 'profitMinor'));
         self::assertNull($summary->changes->profitBps);
@@ -536,6 +649,10 @@ final class BuildDashboardSummaryActionTest extends KernelTestCase
         self::assertNull($summary->changes->salesPerDayBps);
         self::assertNull($summary->changes->averageSalePriceBps);
         self::assertFalse($summary->current->profitDetails->hasAccruals);
+        self::assertNull($summary->current->metrics->profitRevenueShareBps);
+        self::assertNull($summary->current->metrics->returnsRevenueShareBps);
+        self::assertNull($summary->current->metrics->deliveryLogisticsRevenueShareBps);
+        self::assertNull($summary->current->metrics->returnLogisticsRevenueShareBps);
     }
 
     public function testCorrectingPriceUpdatesProfitAtReadTime(): void
