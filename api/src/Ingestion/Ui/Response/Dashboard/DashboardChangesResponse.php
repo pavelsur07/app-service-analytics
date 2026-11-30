@@ -9,8 +9,8 @@ use App\Ingestion\Application\Dashboard\DashboardChanges;
 /**
  * Изменения к периоду сравнения, в базисных пунктах. `*Bps` — относительное
  * изменение (1250 = +12,5 %), `*PointsBps` — разница процентов
- * (150 = +1,5 п.п.). NULL — сравнивать не с чем: в периоде сравнения ноль
- * или один из периодов загружен не полностью (`dataComplete`).
+ * (150 = +1,5 п.п.). NULL — показатель недоступен, один из периодов загружен
+ * не полностью (`dataComplete`) или у относительного изменения нулевая база.
  */
 final readonly class DashboardChangesResponse
 {
@@ -37,6 +37,10 @@ final readonly class DashboardChangesResponse
         public ?int $buyoutOrderedQuantityBps,
         /** Изменение прибыли; null при нулевой базе или неизвестной прибыли. */
         public ?int $profitBps,
+        public ?int $returnsRevenueSharePointsBps,
+        public ?int $deliveryLogisticsRevenueSharePointsBps,
+        public ?int $returnLogisticsRevenueSharePointsBps,
+        public ?int $profitRevenueSharePointsBps,
     ) {
     }
 
@@ -64,6 +68,10 @@ final readonly class DashboardChangesResponse
             $changes->buyoutQuantityBps,
             $changes->buyoutOrderedQuantityBps,
             $changes->profitBps,
+            $changes->returnsRevenueSharePointsBps,
+            $changes->deliveryLogisticsRevenueSharePointsBps,
+            $changes->returnLogisticsRevenueSharePointsBps,
+            $changes->profitRevenueSharePointsBps,
         );
     }
 }

@@ -13,6 +13,7 @@ use App\Ingestion\Infrastructure\Query\Dashboard\DashboardMetricsQuery;
 use App\Ingestion\Infrastructure\Query\Dashboard\DashboardProfitDailyRow;
 use App\Ingestion\Infrastructure\Query\Dashboard\DashboardProfitQuery;
 use App\Ingestion\Infrastructure\Query\Dashboard\DashboardProfitTotalsRow;
+use App\Ingestion\Infrastructure\Query\Dashboard\DashboardRevenueShareSql;
 use App\Ingestion\Infrastructure\Query\Dashboard\DashboardTotalsRow;
 use App\Ingestion\Infrastructure\Query\UnitEconomics\ExpenseCoverageQuery;
 use App\Shared\Domain\ValueObject\Money;
@@ -147,14 +148,18 @@ final readonly class BuildDashboardSummaryAction
             // периоде, и ни одного дня с продажами без начислений.
             dataComplete: $complete,
             daysWithoutAccruals: $daysWithoutAccruals,
-            metrics: self::metrics($totals, $buyout, $profit),
+            metrics: self::metrics($totals, $buyout, $profit, $profitKnown ? $profitTotals?->profitRevenueShareBps : null),
             days: self::days($from, $to, $daily, $profitDaily, $profitKnown, $currency),
             profitDetails: $details,
         );
     }
 
-    private static function metrics(?DashboardTotalsRow $row, BuyoutRateSummary $buyout, ?int $profit): DashboardMetrics
-    {
+    private static function metrics(
+        ?DashboardTotalsRow $row,
+        BuyoutRateSummary $buyout,
+        ?int $profit,
+        ?int $profitRevenueShareBps,
+    ): DashboardMetrics {
         return new DashboardMetrics(
             ordersAmountMinor: $row->ordersAmountMinor ?? 0,
             ordersQuantity: $row->ordersQuantity ?? 0,
@@ -178,6 +183,10 @@ final readonly class BuildDashboardSummaryAction
             buyoutOrderedQuantity: $buyout->orderedQuantity,
             buyoutResolutionRateBps: $buyout->resolutionRateBps,
             profitMinor: $profit,
+            returnsRevenueShareBps: $row?->returnsRevenueShareBps,
+            deliveryLogisticsRevenueShareBps: $row?->deliveryLogisticsRevenueShareBps,
+            returnLogisticsRevenueShareBps: $row?->returnLogisticsRevenueShareBps,
+            profitRevenueShareBps: $profitRevenueShareBps,
         );
     }
 
@@ -246,12 +255,26 @@ final readonly class BuildDashboardSummaryAction
             buyoutQuantityBps: DashboardChange::relativeBps($current->buyoutQuantity, $previous->buyoutQuantity),
             buyoutOrderedQuantityBps: DashboardChange::relativeBps($current->buyoutOrderedQuantity, $previous->buyoutOrderedQuantity),
             profitBps: DashboardChange::relativeBps($current->profitMinor, $previous->profitMinor),
+            returnsRevenueSharePointsBps: self::revenueShareChange($current->returnsRevenueShareBps, $previous->returnsRevenueShareBps),
+            deliveryLogisticsRevenueSharePointsBps: self::revenueShareChange($current->deliveryLogisticsRevenueShareBps, $previous->deliveryLogisticsRevenueShareBps),
+            returnLogisticsRevenueSharePointsBps: self::revenueShareChange($current->returnLogisticsRevenueShareBps, $previous->returnLogisticsRevenueShareBps),
+            profitRevenueSharePointsBps: self::revenueShareChange($current->profitRevenueShareBps, $previous->profitRevenueShareBps),
         );
+    }
+
+    private static function revenueShareChange(?int $current, ?int $previous): ?int
+    {
+        $change = DashboardChange::pointsBps($current, $previous);
+        if (null !== $change && abs($change) > DashboardRevenueShareSql::MAX_EXACT_BASIS_POINTS) {
+            return null;
+        }
+
+        return $change;
     }
 
     private static function noChanges(): DashboardChanges
     {
-        return new DashboardChanges(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new DashboardChanges(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /**

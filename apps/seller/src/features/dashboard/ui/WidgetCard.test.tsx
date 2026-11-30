@@ -16,6 +16,7 @@ const METRICS: Metrics = {
   averageSalePriceMinor: null,
   returnsAmountMinor: 2_000_000,
   returnsQuantity: 8,
+  returnsRevenueShareBps: 667,
   advertisingMinor: 5_400_000,
   costPerOrderMinor: 30_000,
   drrOrdersBps: 1_200,
@@ -23,8 +24,11 @@ const METRICS: Metrics = {
   drrSalesBps: null,
   deliveryLogisticsMinor: 1_000_000,
   deliveryCount: 170,
+  deliveryLogisticsRevenueShareBps: 333,
   returnLogisticsMinor: 50_000,
   returnLogisticsCount: 9,
+  returnLogisticsRevenueShareBps: null,
+  profitRevenueShareBps: -1250,
   buyoutRateBps: 6_350,
   buyoutQuantity: 114,
   buyoutOrderedQuantity: 180,
@@ -70,6 +74,10 @@ function render(id: string, hint: string | null = null): string {
         drrOrdersPointsBps: 200,
         costPerOrderBps: null,
         ordersAmountBps: 1_250,
+        returnsRevenueSharePointsBps: -150,
+        deliveryLogisticsRevenueSharePointsBps: 80,
+        returnLogisticsRevenueSharePointsBps: null,
+        profitRevenueSharePointsBps: -200,
       }}
       comparison={{
         ...METRICS,
@@ -109,6 +117,21 @@ describe('виджет главной', () => {
     expect(html).toContain('— нет данных')
     expect(html).toContain('aria-label="Скрыть виджет: ДРР · от заказов"')
   })
+
+  it.each([
+    ['profit', '−12,5%', '▼ −2,0 п.п.'],
+    ['returns', '6,67%', '▼ −1,5 п.п.'],
+    ['logDelivery', '3,33%', '▲ +0,8 п.п.'],
+    ['logReturn', '—', '— нет данных'],
+  ])(
+    'показывает долю выручки и изменение в карточке %s',
+    (id, share, change) => {
+      const html = render(id)
+      expect(html).toContain('% от выручки')
+      expect(html).toContain(`>${share}</span>`)
+      expect(html).toContain(change)
+    },
+  )
 
   it('спарклайн с пунктиром сравнения у аддитивных показателей', () => {
     const html = render('orders')

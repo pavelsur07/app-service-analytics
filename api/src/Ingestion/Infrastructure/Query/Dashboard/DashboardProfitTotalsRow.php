@@ -15,6 +15,7 @@ final readonly class DashboardProfitTotalsRow
         public int $quantityWithoutCost,
         public int $costCurrencyMismatchQuantity,
         public ?string $costCorrectedAt,
+        public ?int $profitRevenueShareBps,
     ) {
     }
 }

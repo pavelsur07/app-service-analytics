@@ -6,8 +6,8 @@ namespace App\Ingestion\Application\Dashboard;
 
 /**
  * Изменения к периоду сравнения (`DashboardChange`). Суммы и штуки —
- * относительные, в базисных пунктах; ДРР и выкуп — разница в базисных
- * пунктах. NULL — сравнивать не с чем.
+ * относительные, в базисных пунктах; ДРР, выкуп и доли от выручки —
+ * разница в базисных пунктах. NULL — сравнивать не с чем.
  */
 final readonly class DashboardChanges
 {
@@ -33,6 +33,10 @@ final readonly class DashboardChanges
         public ?int $buyoutQuantityBps,
         public ?int $buyoutOrderedQuantityBps,
         public ?int $profitBps,
+        public ?int $returnsRevenueSharePointsBps,
+        public ?int $deliveryLogisticsRevenueSharePointsBps,
+        public ?int $returnLogisticsRevenueSharePointsBps,
+        public ?int $profitRevenueSharePointsBps,
     ) {
     }
 }

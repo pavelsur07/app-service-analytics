@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Ingestion\Infrastructure\Query\Dashboard;
 
 /**
- * Итоги одного периода главной в одной валюте. Суммы расходов, возвратов
- * и логистики — модулем; отношения — NULL при нуле в знаменателе.
+ * Итоги одного периода главной в одной валюте. Возвраты положительны,
+ * реклама и логистика — с обратным знаком к сумме начислений.
+ * Отношения — NULL при нуле в знаменателе.
  */
 final readonly class DashboardTotalsRow
 {
@@ -32,6 +33,9 @@ final readonly class DashboardTotalsRow
         public int $deliveryCount,
         public int $returnLogisticsMinor,
         public int $returnLogisticsCount,
+        public ?int $returnsRevenueShareBps,
+        public ?int $deliveryLogisticsRevenueShareBps,
+        public ?int $returnLogisticsRevenueShareBps,
     ) {
     }
 }
